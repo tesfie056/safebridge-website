@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-source-sans);
+  --font-serif: var(--font-source-serif);
+  --color-navy: #0c2340;
+  --color-navy-soft: #16365c;
+  --color-ink: #172033;
+  --color-muted: #4e5d6c;
+  --color-line: #d9e0e6;
+  --color-paper: #f4f6f3;
+  --color-pine: #1c6b45;
+  --color-pine-deep: #145236;
+  --color-moss: #e7f3ec;
+  --color-mist: #d5e0ea;
+  --color-danger: #8b2e2e;
+  --color-danger-soft: #f8ecec;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), "Source Sans 3", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #d7ecdf;
+  color: #0c2340;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-pine-deep);
+  outline-offset: 3px;
+}
+
+footer :focus-visible {
+  outline-color: #f4f7f5;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 60;
+  transform: translateY(-150%);
+  border: 1px solid var(--color-pine);
+  background: white;
+  color: var(--color-navy);
+  padding: 0.5rem 0.9rem;
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  .skip-link {
+    display: none;
+  }
+
+  body {
+    background: white;
+  }
+}
