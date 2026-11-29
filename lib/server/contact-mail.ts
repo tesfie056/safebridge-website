@@ -21,6 +21,7 @@ export type MailResult =
 const EXISTING_SES_REGION = "us-east-2";
 /** The sender identity already used for SafeBridge driver verification. */
 const EXISTING_FROM_ADDRESS = "info@safebridgetransit.com";
+const EXISTING_CONFIGURATION_SET = "my-first-configuration-set";
 const CONFIGURATION_SET_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const MESSAGE_ID = /^[A-Za-z0-9_.@-]{8,200}$/;
 const ERROR_NAME = /^[A-Za-z]{1,80}$/;
@@ -44,10 +45,10 @@ function region(): string {
   return EXISTING_SES_REGION;
 }
 
-/** Optional. The website can send through the verified identity without a configuration set. */
+/** The same configuration set the transportation app uses for driver mail. */
 function configurationSet(): string | undefined {
   const value = envValue("SES_CONFIGURATION_SET");
-  if (!value) return undefined;
+  if (!value) return EXISTING_CONFIGURATION_SET;
   return CONFIGURATION_SET_NAME.test(value) ? value : undefined;
 }
 

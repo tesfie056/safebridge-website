@@ -70,13 +70,13 @@ Attach that role under App settings, IAM roles, Compute role. Do not put AWS acc
 
 ## Contact email
 
-The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. The server calls SESv2 `SendEmail` (`ses:SendEmail`) in `us-east-2`. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The only To address is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. SES does not treat Reply-To as `ses:Recipients`. The page confirms the message only after SES returns a message id.
+The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. The server calls SESv2 `SendEmail` (`ses:SendEmail`) in `us-east-2`. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The only To address is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. SES does not treat Reply-To as `ses:Recipients`. The configuration set is `my-first-configuration-set`, the same set used for driver verification. The page confirms the message only after SES returns a message id.
 
-The request omits `ConfigurationSetName` unless `SES_CONFIGURATION_SET` is set. An identity’s default configuration set is applied by SES after authorization and does not need its own IAM resource when the name is omitted. If a denial names `configuration-set/my-first-configuration-set`, that set was included in the request and the statement below allows it. Do not add `ses:FromDisplayName`. Do not mark `ses:Recipients` as required with a `Null` condition. `ForAllValues:StringEquals` allows this form because its only To, Cc, and Bcc address is `info@safebridgetransit.com`.
+SES authorizes that call against every resource in it, including the sender identity and the configuration set. A statement limited to the two identity ARNs does not cover the configuration set, and a `ses:FromAddress` condition denies a check that does not include that key. `Resource` is `*` so those checks can succeed. The only action is `ses:SendEmail`, and `ForAllValues:StringEquals` still refuses any To, Cc, or Bcc address other than `info@safebridgetransit.com`. That is not `AmazonSESFullAccess`. Do not add `ses:FromDisplayName` or a `Null` condition on `ses:Recipients`.
 
 Do not create another SES identity, SMTP user, or DNS record for this form. Do not put AWS access keys in Amplify.
 
-1. In IAM, open `SafeBridgeWebsiteComputeRole`. Replace the contact statement with this one. Replace `ACCOUNT_ID` with the AWS account that owns the SES identity. `ses:SendEmail` is the only action.
+1. In IAM, open `SafeBridgeWebsiteComputeRole`. Replace the contact statement with this one.
 
 ```json
 {
@@ -86,17 +86,10 @@ Do not create another SES identity, SMTP user, or DNS record for this form. Do n
       "Sid": "SendWebsiteContact",
       "Effect": "Allow",
       "Action": "ses:SendEmail",
-      "Resource": [
-        "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
-        "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com",
-        "arn:aws:ses:us-east-2:ACCOUNT_ID:configuration-set/my-first-configuration-set"
-      ],
+      "Resource": "*",
       "Condition": {
         "ForAllValues:StringEquals": {
           "ses:Recipients": ["info@safebridgetransit.com"]
-        },
-        "StringEquals": {
-          "ses:FromAddress": "info@safebridgetransit.com"
         }
       }
     }
@@ -110,7 +103,7 @@ Do not create another SES identity, SMTP user, or DNS record for this form. Do n
 AWS_REGION=us-east-2
 ```
 
-Leave `SES_CONFIGURATION_SET` unset. The website sends without that extra permission.
+Leave `SES_CONFIGURATION_SET` unset. The website then uses `my-first-configuration-set`.
 
 3. Redeploy the website so the compute role is used by the new build. Submit the contact form on `https://safebridgetransit.com/contact`. The success message appears only after SES accepts the email. If the role or region is missing, the form says the message was not sent and keeps what the visitor typed.
 
