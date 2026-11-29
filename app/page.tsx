@@ -219,11 +219,10 @@ export default function HomePage() {
               Contact
             </h2>
             <p className="mt-4 max-w-xl text-base leading-7 text-mist">
-              Email is the direct way to reach {site.name}. The contact form sends a message only
-              when delivery is connected. If it is not, the page says so.
+              Send a message from the contact page, or email {site.name} directly.
             </p>
             <p className="mt-6">
-              <a className="break-words text-lg text-white underline" href={`mailto:${site.email}`}>
+              <a className="whitespace-nowrap text-lg text-white underline" href={`mailto:${site.email}`}>
                 {site.email}
               </a>
             </p>

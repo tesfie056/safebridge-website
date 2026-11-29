@@ -8,7 +8,7 @@ export function Footer() {
   return (
     <footer className="mt-auto bg-navy text-white">
       <Container className="grid gap-12 py-14 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-5">
           <Link href="/" aria-label="SafeBridge Transit LLC, home" className="inline-flex">
             <Logo tone="light" />
           </Link>
@@ -16,8 +16,17 @@ export function Footer() {
             {site.name} builds transportation management software for student transportation and
             non-emergency medical transportation. Based in {site.location}.
           </p>
+          <address className="mt-6 space-y-2 text-sm not-italic leading-6">
+            <p>{site.name}</p>
+            <p>Philadelphia, Pennsylvania, United States</p>
+            <p>
+              <a className="whitespace-nowrap text-white underline" href={`mailto:${site.email}`}>
+                {site.email}
+              </a>
+            </p>
+          </address>
         </div>
-        <div className="grid gap-10 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-3 lg:col-span-7">
           <nav aria-label="Pages">
             <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-mist">Pages</h2>
             <ul className="mt-4 space-y-2">
@@ -56,19 +65,6 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-mist">Office</h2>
-            <address className="mt-4 space-y-2 text-sm not-italic leading-6">
-              <p>{site.name}</p>
-              <p>Philadelphia, Pennsylvania</p>
-              <p>United States</p>
-              <p>
-                <a className="break-words text-white underline" href={`mailto:${site.email}`}>
-                  {site.email}
-                </a>
-              </p>
-            </address>
-          </div>
         </div>
       </Container>
       <Container className="border-t border-white/15 py-6">

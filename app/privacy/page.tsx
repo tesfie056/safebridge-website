@@ -46,10 +46,12 @@ export default function PrivacyPage() {
           </LegalSection>
           <LegalSection id="collect" title="Information this website collects">
             <p>
-              Contact form. If you submit the contact form and a delivery service is connected, we
-              receive your name, email address, organization if you provided one, and message. If a
-              delivery service is not connected, the form does not send or store the message, and
-              the page says so.
+              Contact form. If you submit the contact form and Amazon SES accepts the message, we
+              receive your name, email address, subject, organization if you provided one, message,
+              and the time you sent it. The message is emailed to {site.email}. Amazon Web Services
+              processes that message only to deliver the email. The reply address is the email
+              address you entered. If the message is not accepted, it is not sent, the page says so,
+              and the form keeps what you entered.
             </p>
             <p>
               Text-message preference. On the{" "}
@@ -111,9 +113,8 @@ export default function PrivacyPage() {
             </p>
             <p>
               The company that hosts this website may process information solely to host the site.
-              When a contact delivery endpoint is configured, that endpoint may process a contact
-              message solely to deliver it to us. We may also disclose information if the law
-              requires it.
+              Amazon SES processes an accepted contact message solely to deliver it to {site.email}.
+              We may also disclose information if the law requires it.
             </p>
           </LegalSection>
           <LegalSection id="retention" title="How long we keep information">
@@ -131,8 +132,9 @@ export default function PrivacyPage() {
             <p>
               This website is served over HTTPS when it is deployed on the public domain. Accepted
               text-message preferences are stored in Amazon DynamoDB, and the website is allowed
-              only to add a record to that table. No method of storage or transmission is perfectly
-              secure.
+              only to add a record to that table. Contact messages are sent through Amazon SES, and
+              the website is allowed only to send that email. No method of storage or transmission
+              is perfectly secure.
             </p>
           </LegalSection>
           <LegalSection id="children" title="Children">

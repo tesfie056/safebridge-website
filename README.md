@@ -2,7 +2,7 @@
 
 Public website for SafeBridge Transit LLC. It is not the transportation management application, and it is not connected to that codebase.
 
-The site describes the company, student transportation software, non-emergency medical transportation software, and optional account and service text messages. It does not send text messages. It records an SMS preference only when Amazon DynamoDB accepts the record. It delivers a contact message only when a contact endpoint is configured and accepts the message.
+The site describes the company, student transportation software, non-emergency medical transportation software, and optional account and service text messages. It does not send text messages. It records an SMS preference only when Amazon DynamoDB accepts the record. It sends a contact message only when Amazon SES accepts the email.
 
 ## Scripts
 
@@ -68,7 +68,41 @@ The role must be assumable by Amplify Hosting:
 
 Attach that role under App settings, IAM roles, Compute role. Do not put AWS access keys in the app. Set `SMS_CONSENT_TABLE_NAME` in the Amplify environment. Set `AWS_REGION` only if the table is not in the region Amplify already provides. Do not prefix either name with `NEXT_PUBLIC_`.
 
-`CONTACT_WEBHOOK_URL` is separate. It receives `kind`, `name`, `email`, `organization`, `message`, and `submittedAt`, and it must return a 2xx response. Redirects are treated as failure. Leave it unset until that endpoint exists.
+## Contact email
+
+The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. The region is `us-east-2`. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The recipient is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. The send uses the existing configuration set `my-first-configuration-set`. The page confirms the message only after SES returns a message id.
+
+Do not create another SES identity, SMTP user, or DNS record for this form. Do not put AWS access keys in Amplify.
+
+1. In IAM, open the Amplify SSR compute role already attached under Amplify, App settings, IAM roles, Compute role. Add this statement. Replace `ACCOUNT_ID` with the AWS account that already owns the SES identity. `ses:SendEmail` is the only action.
+
+```json
+{
+  "Sid": "SendWebsiteContact",
+  "Effect": "Allow",
+  "Action": "ses:SendEmail",
+  "Resource": [
+    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
+    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com",
+    "arn:aws:ses:us-east-2:ACCOUNT_ID:configuration-set/my-first-configuration-set"
+  ],
+  "Condition": {
+    "StringEquals": {
+      "ses:FromAddress": "info@safebridgetransit.com"
+    }
+  }
+}
+```
+
+2. In Amplify, open Hosting, Environment variables for the deployed branch. Confirm `AWS_REGION` is `us-east-2`. Add it only if the compute environment does not already provide it. Do not set a second region. Do not set `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY`. Do not prefix any of these names with `NEXT_PUBLIC_`.
+
+```
+AWS_REGION=us-east-2
+```
+
+`SES_CONFIGURATION_SET` is optional. Leave it unset to use `my-first-configuration-set`.
+
+3. Redeploy the website so the compute role is used by the new build. Submit the contact form on `https://safebridgetransit.com/contact`. The success message appears only after SES accepts the email. If the role or region is missing, the form says the message was not sent and keeps what the visitor typed.
 
 ## Deployment
 
@@ -81,7 +115,7 @@ After you authorize a deployment:
 1. In Amplify, create a new app from this website repository. Choose the Web Compute platform, not static hosting. Do not import the SafeBridge Transit application repository.
 2. Build command: `npm ci` and then `npm run build`. Do not set `output: "export"`.
 3. Create the DynamoDB table and the compute role above before you expect preferences to be saved. Until the role is attached and `SMS_CONSENT_TABLE_NAME` is set, a submitted preference is not stored and the page does not confirm a subscription.
-4. Leave `CONTACT_WEBHOOK_URL` empty until mail delivery exists.
+4. Configure Amazon SES with the steps in Contact email before expecting the contact form to confirm a message.
 5. Deploy the branch. Open the Amplify URL and confirm `/sms-consent` loads before you attach the domain.
 6. In Amplify, open Hosting, then Custom domains, and add `safebridgetransit.com`. Include `www`. Amplify will show a certificate-validation record and the records that point the domain at this app. Copy those values. They belong to this app.
 7. The domain stays registered at Namecheap. In Namecheap, open Domain List, Manage, then Advanced DNS. Keep Namecheap’s nameservers if email stays there.

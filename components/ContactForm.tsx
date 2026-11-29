@@ -17,6 +17,7 @@ export function ContactForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [organization, setOrganization] = useState("");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [faxNumber, setFaxNumber] = useState("");
   const [errors, setErrors] = useState<ContactErrors>({});
@@ -26,7 +27,7 @@ export function ContactForm() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(null);
-    const validation = validateContact({ name, email, organization, message });
+    const validation = validateContact({ name, email, organization, subject, message });
     if (!validation.ok) {
       setErrors(validation.errors);
       return;
@@ -41,6 +42,7 @@ export function ContactForm() {
           name: validation.value.name,
           email: validation.value.email,
           organization: validation.value.organization ?? "",
+          subject: validation.value.subject,
           message: validation.value.message,
           faxNumber,
         }),
@@ -51,9 +53,12 @@ export function ContactForm() {
         setName("");
         setEmail("");
         setOrganization("");
+        setSubject("");
         setMessage("");
         return;
       }
+      const serverErrors = fieldErrors(data);
+      if (serverErrors) setErrors(serverErrors);
       setResult({ tone: "warn", text: failureText(data) });
     } catch {
       setResult({ tone: "warn", text: CONTACT_NOT_SENT_FALLBACK });
@@ -147,6 +152,27 @@ export function ContactForm() {
         ) : null}
       </div>
       <div>
+        <label htmlFor="contact-subject" className="text-sm font-semibold text-navy">
+          Subject (required)
+        </label>
+        <input
+          id="contact-subject"
+          name="subject"
+          type="text"
+          autoComplete="off"
+          value={subject}
+          onChange={(event) => setSubject(event.target.value)}
+          aria-invalid={errors.subject ? true : undefined}
+          aria-describedby={errors.subject ? "contact-subject-error" : undefined}
+          className={inputClass}
+        />
+        {errors.subject ? (
+          <p id="contact-subject-error" className="mt-2 text-sm text-danger">
+            {errors.subject}
+          </p>
+        ) : null}
+      </div>
+      <div>
         <label htmlFor="contact-message" className="text-sm font-semibold text-navy">
           Message (required)
         </label>
@@ -202,13 +228,31 @@ export function ContactForm() {
 function isDelivered(value: unknown): value is { delivered: true; message: string } {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return record.delivered === true && record.message === CONTACT_SENT_MESSAGE;
+  if (record.delivered !== true || record.message !== CONTACT_SENT_MESSAGE) return false;
+  return typeof record.messageId === "string" && /^[A-Za-z0-9_.@-]{8,200}$/.test(record.messageId);
+}
+
+const FIELD_KEYS = ["name", "email", "organization", "subject", "message"] as const;
+
+function fieldErrors(value: unknown): ContactErrors | null {
+  if (!value || typeof value !== "object") return null;
+  const errors = (value as Record<string, unknown>).errors;
+  if (!errors || typeof errors !== "object" || Array.isArray(errors)) return null;
+  const result: ContactErrors = {};
+  for (const key of FIELD_KEYS) {
+    const message = (errors as Record<string, unknown>)[key];
+    if (typeof message === "string" && message.length > 0 && message.length <= 160) {
+      result[key] = message;
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
 }
 
 function failureText(value: unknown): string {
   if (!value || typeof value !== "object") return CONTACT_NOT_SENT_FALLBACK;
   const record = value as Record<string, unknown>;
   if (record.delivered !== false || typeof record.message !== "string") return CONTACT_NOT_SENT_FALLBACK;
-  if (record.message.length === 0 || record.message.length > 500) return CONTACT_NOT_SENT_FALLBACK;
+  if (!record.message.startsWith("Your message was not sent.")) return CONTACT_NOT_SENT_FALLBACK;
+  if (record.message.length > 400) return CONTACT_NOT_SENT_FALLBACK;
   return record.message;
 }

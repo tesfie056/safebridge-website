@@ -1,5 +1,5 @@
-import { contactNotSentMessage, CONTACT_SENT_MESSAGE, validateContact } from "@/lib/contact";
-import { deliver } from "@/lib/server/deliver";
+import { CONTACT_SENT_MESSAGE, contactNotSentMessage, validateContact } from "@/lib/contact";
+import { sendContactEmail } from "@/lib/server/contact-mail";
 import {
   clientIp,
   honeypotTripped,
@@ -9,21 +9,22 @@ import {
   sameOrigin,
   withinRateLimit,
 } from "@/lib/server/request";
+import { site } from "@/lib/site";
+
+const notSent = contactNotSentMessage();
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) {
-    return json(
-      { delivered: false, code: "origin", message: "Your message was not sent. Nothing was saved." },
-      403,
-    );
+    return json({ delivered: false, code: "origin", message: notSent }, 403);
   }
 
-  if (!withinRateLimit(`contact:${clientIp(request)}`)) {
+  const ip = clientIp(request);
+  if (!withinRateLimit(`contact:${ip}`, 5, 10 * 60 * 1000)) {
     return json(
       {
         delivered: false,
         code: "rate_limited",
-        message: `${contactNotSentMessage()} Too many attempts were made from this network.`,
+        message: `Your message was not sent. Please wait a few minutes and try again, or email ${site.email} directly.`,
       },
       429,
     );
@@ -35,23 +36,21 @@ export async function POST(request: Request) {
       {
         delivered: false,
         code: "validation",
-        message: "Your message was not sent. The submission could not be read.",
+        message: `Your message was not sent. Please check the form and try again, or email ${site.email} directly.`,
       },
       400,
     );
   }
 
   if (honeypotTripped(body)) {
-    return json(
-      { delivered: false, code: "validation", message: "Your message was not sent. Nothing was saved." },
-      400,
-    );
+    return json({ delivered: false, code: "validation", message: notSent }, 400);
   }
 
   const validation = validateContact({
     name: typeof body.name === "string" ? body.name : "",
     email: typeof body.email === "string" ? body.email : "",
     organization: typeof body.organization === "string" ? body.organization : "",
+    subject: typeof body.subject === "string" ? body.subject : "",
     message: typeof body.message === "string" ? body.message : "",
   });
 
@@ -60,27 +59,33 @@ export async function POST(request: Request) {
       {
         delivered: false,
         code: "validation",
-        message: "Your message was not sent. Check the form and try again, or email us directly.",
+        message: `Your message was not sent. Please check the form and try again, or email ${site.email} directly.`,
         errors: validation.errors,
       },
       400,
     );
   }
 
-  const submittedAt = new Date().toISOString();
-  const delivery = await deliver("CONTACT_WEBHOOK_URL", "CONTACT_WEBHOOK_SECRET", {
-    kind: "contact",
-    ...validation.value,
-    submittedAt,
-  });
-
-  if (!delivery.ok) {
-    const message =
-      delivery.reason === "rejected"
-        ? `${contactNotSentMessage()} The delivery service did not accept the message.`
-        : `${contactNotSentMessage()} The contact form is not connected to a delivery service.`;
-    return json({ delivered: false, code: "delivery_unavailable", message }, 503);
+  const emailKey = validation.value.email.toLowerCase();
+  if (!withinRateLimit(`contact-email:${emailKey}`, 5, 10 * 60 * 1000)) {
+    return json(
+      {
+        delivered: false,
+        code: "rate_limited",
+        message: `Your message was not sent. Please wait a few minutes and try again, or email ${site.email} directly.`,
+      },
+      429,
+    );
   }
 
-  return json({ delivered: true, message: CONTACT_SENT_MESSAGE }, 200);
+  const submittedAt = new Date().toISOString();
+  const delivery = await sendContactEmail({ contact: validation.value, submittedAt });
+  if (!delivery.ok) {
+    return json({ delivered: false, code: "delivery_unavailable", message: notSent }, 503);
+  }
+
+  return json(
+    { delivered: true, message: CONTACT_SENT_MESSAGE, messageId: delivery.messageId },
+    200,
+  );
 }

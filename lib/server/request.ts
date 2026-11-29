@@ -39,7 +39,7 @@ export async function readJson(request: Request): Promise<unknown | undefined> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) return undefined;
   const text = await request.text();
-  if (text.length === 0 || text.length > 8000) return undefined;
+  if (text.length === 0 || text.length > 20000) return undefined;
   try {
     return JSON.parse(text) as unknown;
   } catch {

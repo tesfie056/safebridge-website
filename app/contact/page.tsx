@@ -25,8 +25,8 @@ export default function ContactPage() {
             Contact {site.name}
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-ink">
-            Email is the reliable way to reach us. The form sends a message only when a delivery
-            service is connected. If it is not, the page will say the message was not sent.
+            Send a message and we will reply to the email address you enter. You can also email us
+            directly.
           </p>
         </Container>
       </section>
@@ -38,7 +38,7 @@ export default function ContactPage() {
             <p>Philadelphia, Pennsylvania</p>
             <p>United States</p>
             <p>
-              <a className="break-words text-pine-deep underline" href={`mailto:${site.email}`}>
+              <a className="whitespace-nowrap text-pine-deep underline" href={`mailto:${site.email}`}>
                 {site.email}
               </a>
             </p>

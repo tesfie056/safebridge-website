@@ -1,14 +1,15 @@
 import { site } from "@/lib/site";
 
-export const CONTACT_SENT_MESSAGE = "Your message was sent to SafeBridge Transit LLC.";
+export const CONTACT_SENT_MESSAGE =
+  "Your message was sent to SafeBridge Transit LLC. We will reply to the email address you entered.";
 
-export const CONTACT_NOT_SENT_FALLBACK =
-  "Your message was not sent. Nothing was saved. Email info@safebridgetransit.com directly.";
+export const CONTACT_NOT_SENT_FALLBACK = `Your message was not sent. Your entries are still in the form. Please try again, or email ${site.email} directly.`;
 
 export type ContactFields = {
   name: string;
   email: string;
   organization: string;
+  subject: string;
   message: string;
 };
 
@@ -18,6 +19,7 @@ export type ValidContact = {
   name: string;
   email: string;
   organization: string | null;
+  subject: string;
   message: string;
 };
 
@@ -38,6 +40,7 @@ export function validateContact(
   const name = collapseLine(input.name);
   const email = collapseLine(input.email);
   const organization = collapseLine(input.organization);
+  const subject = collapseLine(input.subject);
   const message = input.message.trim();
 
   if (name.length < 2 || name.length > 80 || hasControlChars(name)) {
@@ -46,7 +49,7 @@ export function validateContact(
     errors.name = "Enter your name using letters, spaces, apostrophes, or hyphens.";
   }
 
-  if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
+  if (!email || email.length > 254 || !EMAIL_PATTERN.test(email) || hasControlChars(email)) {
     errors.email = "Enter a valid email address.";
   }
 
@@ -54,8 +57,15 @@ export function validateContact(
     errors.organization = "Organization must be 120 characters or fewer.";
   }
 
+  if (subject.length < 2 || subject.length > 120 || hasControlChars(subject)) {
+    errors.subject = "Enter a subject using 2 to 120 characters.";
+  }
+
+  const linkCount = message.match(/https?:\/\/|www\./gi)?.length ?? 0;
   if (message.length < 10 || message.length > 4000 || message.includes("\u0000")) {
     errors.message = "Enter a message between 10 and 4000 characters.";
+  } else if (linkCount > 3) {
+    errors.message = "Use no more than three links in your message.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -68,11 +78,12 @@ export function validateContact(
       name,
       email,
       organization: organization.length > 0 ? organization : null,
+      subject,
       message,
     },
   };
 }
 
 export function contactNotSentMessage(): string {
-  return `Your message was not sent. Nothing was saved. Email ${site.email} directly.`;
+  return CONTACT_NOT_SENT_FALLBACK;
 }
