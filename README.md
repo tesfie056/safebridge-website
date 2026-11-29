@@ -70,20 +70,36 @@ Attach that role under App settings, IAM roles, Compute role. Do not put AWS acc
 
 ## Contact email
 
-The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. It always calls SES in `us-east-2`, even when the Amplify build environment reports another region. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The recipient is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. The page confirms the message only after SES returns a message id. The website does not require the driver-mail configuration set.
+The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. The server calls SESv2 `SendEmail` (`ses:SendEmail`) in `us-east-2`. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The only To address is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. SES does not treat Reply-To as `ses:Recipients`. The page confirms the message only after SES returns a message id.
+
+The request omits `ConfigurationSetName` unless `SES_CONFIGURATION_SET` is set. An identity’s default configuration set is applied by SES after authorization and does not need its own IAM resource when the name is omitted. If a denial names `configuration-set/my-first-configuration-set`, that set was included in the request and the statement below allows it. Do not add `ses:FromDisplayName`. Do not mark `ses:Recipients` as required with a `Null` condition. `ForAllValues:StringEquals` allows this form because its only To, Cc, and Bcc address is `info@safebridgetransit.com`.
 
 Do not create another SES identity, SMTP user, or DNS record for this form. Do not put AWS access keys in Amplify.
 
-1. In IAM, open the Amplify SSR compute role already attached under Amplify, App settings, IAM roles, Compute role. Add this statement. Replace `ACCOUNT_ID` with the AWS account that already owns the SES identity. `ses:SendEmail` is the only action.
+1. In IAM, open `SafeBridgeWebsiteComputeRole`. Replace the contact statement with this one. Replace `ACCOUNT_ID` with the AWS account that owns the SES identity. `ses:SendEmail` is the only action.
 
 ```json
 {
-  "Sid": "SendWebsiteContact",
-  "Effect": "Allow",
-  "Action": "ses:SendEmail",
-  "Resource": [
-    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
-    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com"
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SendWebsiteContact",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": [
+        "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
+        "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com",
+        "arn:aws:ses:us-east-2:ACCOUNT_ID:configuration-set/my-first-configuration-set"
+      ],
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "ses:Recipients": ["info@safebridgetransit.com"]
+        },
+        "StringEquals": {
+          "ses:FromAddress": "info@safebridgetransit.com"
+        }
+      }
+    }
   ]
 }
 ```

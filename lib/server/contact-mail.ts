@@ -2,6 +2,7 @@ import "server-only";
 
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import type { ValidContact } from "@/lib/contact";
+import { denialLogLine, describeSesDenial } from "@/lib/server/ses-denial";
 import { site } from "@/lib/site";
 
 export type MailFailure =
@@ -86,11 +87,13 @@ export async function sendContactEmail(input: {
     const result = await sendOnce(awsRegion, input, displayFrom, configuration);
     return accepted(result);
   } catch (error) {
+    logDenial(1, error, configuration, true);
     if (!canRetry(error)) return failure(error);
     try {
       const result = await sendOnce(awsRegion, input, EXISTING_FROM_ADDRESS, undefined);
       return accepted(result);
     } catch (retryError) {
+      logDenial(2, retryError, undefined, false);
       return failure(retryError);
     }
   }
@@ -151,10 +154,23 @@ function isAccessDenied(error: unknown): boolean {
   return name === "AccessDeniedException" || name === "AccessDenied" || /not authorized/i.test(errorMessage(error));
 }
 
+function logDenial(
+  attempt: number,
+  error: unknown,
+  configuration: string | undefined,
+  displayName: boolean,
+): void {
+  console.error(
+    denialLogLine(attempt, describeSesDenial(error), {
+      configurationSet: configuration ?? null,
+      displayName,
+    }),
+  );
+}
+
 function failure(error: unknown): MailResult {
   const name = errorName(error);
   const safeName = ERROR_NAME.test(name) ? name : undefined;
-  console.error("Contact email was not accepted", safeName ?? "Error");
   return { ok: false, reason: classify(error), ...(safeName ? { errorName: safeName } : {}) };
 }
 
