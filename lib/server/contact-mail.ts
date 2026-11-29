@@ -12,7 +12,6 @@ export type MailResult =
 const EXISTING_SES_REGION = "us-east-2";
 /** The sender identity already used for SafeBridge driver verification. */
 const EXISTING_FROM_ADDRESS = "info@safebridgetransit.com";
-const EXISTING_CONFIGURATION_SET = "my-first-configuration-set";
 const CONFIGURATION_SET_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const MESSAGE_ID = /^[A-Za-z0-9_.@-]{8,200}$/;
 
@@ -24,18 +23,26 @@ const PUBLIC_CONFIG_KEYS = [
   "NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET",
 ] as const;
 
+function envValue(name: string): string {
+  return (process.env[name] ?? "").trim();
+}
+
 function publicConfigLeak(): boolean {
-  return PUBLIC_CONFIG_KEYS.some((key) => Boolean(process.env[key]));
+  return PUBLIC_CONFIG_KEYS.some((key) => Boolean(envValue(key)));
 }
 
+/** The verified identity lives in us-east-2. An Amplify build region must not move the send. */
 function region(): string | null {
-  const value = (process.env.SES_REGION || process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "").trim();
-  return value === EXISTING_SES_REGION ? EXISTING_SES_REGION : null;
+  const override = envValue("SES_REGION");
+  if (override) return override === EXISTING_SES_REGION ? EXISTING_SES_REGION : null;
+  return EXISTING_SES_REGION;
 }
 
-function configurationSet(): string | null {
-  const value = process.env.SES_CONFIGURATION_SET?.trim() || EXISTING_CONFIGURATION_SET;
-  return CONFIGURATION_SET_NAME.test(value) ? value : null;
+/** Optional. The website can send through the verified identity without a configuration set. */
+function configurationSet(): string | undefined {
+  const value = envValue("SES_CONFIGURATION_SET");
+  if (!value) return undefined;
+  return CONFIGURATION_SET_NAME.test(value) ? value : undefined;
 }
 
 let client: SESv2Client | undefined;
@@ -70,39 +77,71 @@ export async function sendContactEmail(input: {
   if (publicConfigLeak()) return { ok: false, reason: "unconfigured" };
 
   const awsRegion = region();
-  const configuration = configurationSet();
-  if (!awsRegion || !configuration) return { ok: false, reason: "unconfigured" };
+  if (!awsRegion) return { ok: false, reason: "unconfigured" };
   if (site.email !== EXISTING_FROM_ADDRESS) return { ok: false, reason: "unconfigured" };
 
+  const configuration = configurationSet();
   try {
-    const result = await ses(awsRegion).send(
-      new SendEmailCommand({
-        FromEmailAddress: `${site.shortName} <${EXISTING_FROM_ADDRESS}>`,
-        Destination: { ToAddresses: [EXISTING_FROM_ADDRESS] },
-        ReplyToAddresses: [input.contact.email],
-        ConfigurationSetName: configuration,
-        Content: {
-          Simple: {
-            Subject: {
-              Data: `SafeBridge Transit website: ${input.contact.subject}`,
+    const result = await sendOnce(awsRegion, input, configuration);
+    return accepted(result);
+  } catch (error) {
+    if (configuration && configurationSetRejected(error)) {
+      try {
+        const result = await sendOnce(awsRegion, input, undefined);
+        return accepted(result);
+      } catch (retryError) {
+        logRejection(retryError);
+        return { ok: false, reason: "rejected" };
+      }
+    }
+    logRejection(error);
+    return { ok: false, reason: "rejected" };
+  }
+}
+
+function accepted(result: { MessageId?: string }): MailResult {
+  const messageId = result.MessageId?.trim() ?? "";
+  if (!MESSAGE_ID.test(messageId)) return { ok: false, reason: "rejected" };
+  return { ok: true, messageId };
+}
+
+async function sendOnce(
+  awsRegion: string,
+  input: { contact: ValidContact; submittedAt: string },
+  configuration: string | undefined,
+) {
+  return ses(awsRegion).send(
+    new SendEmailCommand({
+      FromEmailAddress: `${site.shortName} <${EXISTING_FROM_ADDRESS}>`,
+      Destination: { ToAddresses: [EXISTING_FROM_ADDRESS] },
+      ReplyToAddresses: [input.contact.email],
+      ...(configuration ? { ConfigurationSetName: configuration } : {}),
+      Content: {
+        Simple: {
+          Subject: {
+            Data: `SafeBridge Transit website: ${input.contact.subject}`,
+            Charset: "UTF-8",
+          },
+          Body: {
+            Text: {
+              Data: messageBody(input.contact, input.submittedAt),
               Charset: "UTF-8",
-            },
-            Body: {
-              Text: {
-                Data: messageBody(input.contact, input.submittedAt),
-                Charset: "UTF-8",
-              },
             },
           },
         },
-      }),
-    );
-    const messageId = result.MessageId?.trim() ?? "";
-    if (!MESSAGE_ID.test(messageId)) return { ok: false, reason: "rejected" };
-    return { ok: true, messageId };
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "Error";
-    console.error("Contact email was not accepted", name);
-    return { ok: false, reason: "rejected" };
-  }
+      },
+    }),
+  );
+}
+
+function configurationSetRejected(error: unknown): boolean {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "NotFoundException" || name === "ConfigurationSetDoesNotExistException") return true;
+  const message = error instanceof Error ? error.message : "";
+  return /configuration set/i.test(message);
+}
+
+function logRejection(error: unknown): void {
+  const name = error instanceof Error ? error.name : "Error";
+  console.error("Contact email was not accepted", name);
 }

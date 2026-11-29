@@ -70,7 +70,7 @@ Attach that role under App settings, IAM roles, Compute role. Do not put AWS acc
 
 ## Contact email
 
-The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. The region is `us-east-2`. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The recipient is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. The send uses the existing configuration set `my-first-configuration-set`. The page confirms the message only after SES returns a message id.
+The contact form uses the Amazon SES identity that already sends SafeBridge driver verification mail. It always calls SES in `us-east-2`, even when the Amplify build environment reports another region. The sender is `SafeBridge Transit <info@safebridgetransit.com>`. The recipient is `info@safebridgetransit.com`. Reply-To is the visitor’s validated email. The page confirms the message only after SES returns a message id. The website does not require the driver-mail configuration set.
 
 Do not create another SES identity, SMTP user, or DNS record for this form. Do not put AWS access keys in Amplify.
 
@@ -83,8 +83,7 @@ Do not create another SES identity, SMTP user, or DNS record for this form. Do n
   "Action": "ses:SendEmail",
   "Resource": [
     "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
-    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com",
-    "arn:aws:ses:us-east-2:ACCOUNT_ID:configuration-set/my-first-configuration-set"
+    "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com"
   ],
   "Condition": {
     "StringEquals": {
@@ -100,7 +99,7 @@ Do not create another SES identity, SMTP user, or DNS record for this form. Do n
 AWS_REGION=us-east-2
 ```
 
-`SES_CONFIGURATION_SET` is optional. Leave it unset to use `my-first-configuration-set`.
+Leave `SES_CONFIGURATION_SET` unset. The website sends without that extra permission.
 
 3. Redeploy the website so the compute role is used by the new build. Submit the contact form on `https://safebridgetransit.com/contact`. The success message appears only after SES accepts the email. If the role or region is missing, the form says the message was not sent and keeps what the visitor typed.
 
