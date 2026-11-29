@@ -4,9 +4,17 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import type { ValidContact } from "@/lib/contact";
 import { site } from "@/lib/site";
 
+export type MailFailure =
+  | "unconfigured"
+  | "credentials"
+  | "access_denied"
+  | "identity"
+  | "throttled"
+  | "rejected";
+
 export type MailResult =
   | { ok: true; messageId: string }
-  | { ok: false; reason: "unconfigured" | "rejected" };
+  | { ok: false; reason: MailFailure; errorName?: string };
 
 /** The SES region where SafeBridge already sends mail. */
 const EXISTING_SES_REGION = "us-east-2";
@@ -14,13 +22,12 @@ const EXISTING_SES_REGION = "us-east-2";
 const EXISTING_FROM_ADDRESS = "info@safebridgetransit.com";
 const CONFIGURATION_SET_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const MESSAGE_ID = /^[A-Za-z0-9_.@-]{8,200}$/;
+const ERROR_NAME = /^[A-Za-z]{1,80}$/;
 
 const PUBLIC_CONFIG_KEYS = [
   "NEXT_PUBLIC_AWS_ACCESS_KEY_ID",
   "NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY",
   "NEXT_PUBLIC_AWS_SESSION_TOKEN",
-  "NEXT_PUBLIC_CONTACT_WEBHOOK_URL",
-  "NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET",
 ] as const;
 
 function envValue(name: string): string {
@@ -32,9 +39,7 @@ function publicConfigLeak(): boolean {
 }
 
 /** The verified identity lives in us-east-2. An Amplify build region must not move the send. */
-function region(): string | null {
-  const override = envValue("SES_REGION");
-  if (override) return override === EXISTING_SES_REGION ? EXISTING_SES_REGION : null;
+function region(): string {
   return EXISTING_SES_REGION;
 }
 
@@ -45,11 +50,8 @@ function configurationSet(): string | undefined {
   return CONFIGURATION_SET_NAME.test(value) ? value : undefined;
 }
 
-let client: SESv2Client | undefined;
-
 function ses(awsRegion: string): SESv2Client {
-  if (!client) client = new SESv2Client({ region: awsRegion });
-  return client;
+  return new SESv2Client({ region: awsRegion });
 }
 
 function messageBody(contact: ValidContact, submittedAt: string): string {
@@ -74,28 +76,23 @@ export async function sendContactEmail(input: {
   contact: ValidContact;
   submittedAt: string;
 }): Promise<MailResult> {
-  if (publicConfigLeak()) return { ok: false, reason: "unconfigured" };
+  if (publicConfigLeak()) return { ok: false, reason: "unconfigured", errorName: "PublicConfig" };
+  if (site.email !== EXISTING_FROM_ADDRESS) return { ok: false, reason: "unconfigured", errorName: "Sender" };
 
   const awsRegion = region();
-  if (!awsRegion) return { ok: false, reason: "unconfigured" };
-  if (site.email !== EXISTING_FROM_ADDRESS) return { ok: false, reason: "unconfigured" };
-
   const configuration = configurationSet();
+  const displayFrom = `${site.shortName} <${EXISTING_FROM_ADDRESS}>`;
   try {
-    const result = await sendOnce(awsRegion, input, configuration);
+    const result = await sendOnce(awsRegion, input, displayFrom, configuration);
     return accepted(result);
   } catch (error) {
-    if (configuration && configurationSetRejected(error)) {
-      try {
-        const result = await sendOnce(awsRegion, input, undefined);
-        return accepted(result);
-      } catch (retryError) {
-        logRejection(retryError);
-        return { ok: false, reason: "rejected" };
-      }
+    if (!canRetry(error)) return failure(error);
+    try {
+      const result = await sendOnce(awsRegion, input, EXISTING_FROM_ADDRESS, undefined);
+      return accepted(result);
+    } catch (retryError) {
+      return failure(retryError);
     }
-    logRejection(error);
-    return { ok: false, reason: "rejected" };
   }
 }
 
@@ -108,11 +105,12 @@ function accepted(result: { MessageId?: string }): MailResult {
 async function sendOnce(
   awsRegion: string,
   input: { contact: ValidContact; submittedAt: string },
+  from: string,
   configuration: string | undefined,
 ) {
   return ses(awsRegion).send(
     new SendEmailCommand({
-      FromEmailAddress: `${site.shortName} <${EXISTING_FROM_ADDRESS}>`,
+      FromEmailAddress: from,
       Destination: { ToAddresses: [EXISTING_FROM_ADDRESS] },
       ReplyToAddresses: [input.contact.email],
       ...(configuration ? { ConfigurationSetName: configuration } : {}),
@@ -134,14 +132,59 @@ async function sendOnce(
   );
 }
 
-function configurationSetRejected(error: unknown): boolean {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "NotFoundException" || name === "ConfigurationSetDoesNotExistException") return true;
-  const message = error instanceof Error ? error.message : "";
-  return /configuration set/i.test(message);
+function canRetry(error: unknown): boolean {
+  return isCredentialsFailure(error) || isAccessDenied(error) || configurationSetRejected(error);
 }
 
-function logRejection(error: unknown): void {
-  const name = error instanceof Error ? error.name : "Error";
-  console.error("Contact email was not accepted", name);
+function configurationSetRejected(error: unknown): boolean {
+  const name = errorName(error);
+  if (name === "NotFoundException" || name === "ConfigurationSetDoesNotExistException") return true;
+  return /configuration[- ]set/i.test(errorMessage(error));
+}
+
+function isCredentialsFailure(error: unknown): boolean {
+  return errorName(error) === "CredentialsProviderError" || /could not load credentials/i.test(errorMessage(error));
+}
+
+function isAccessDenied(error: unknown): boolean {
+  const name = errorName(error);
+  return name === "AccessDeniedException" || name === "AccessDenied" || /not authorized/i.test(errorMessage(error));
+}
+
+function failure(error: unknown): MailResult {
+  const name = errorName(error);
+  const safeName = ERROR_NAME.test(name) ? name : undefined;
+  console.error("Contact email was not accepted", safeName ?? "Error");
+  return { ok: false, reason: classify(error), ...(safeName ? { errorName: safeName } : {}) };
+}
+
+function classify(error: unknown): MailFailure {
+  if (isCredentialsFailure(error)) return "credentials";
+  if (isAccessDenied(error)) return "access_denied";
+  const name = errorName(error);
+  if (
+    name === "MessageRejected" ||
+    name === "MailFromDomainNotVerifiedException" ||
+    name === "AccountSuspendedException" ||
+    /not verified/i.test(errorMessage(error))
+  ) {
+    return "identity";
+  }
+  if (
+    name === "TooManyRequestsException" ||
+    name === "ThrottlingException" ||
+    name === "LimitExceededException" ||
+    name === "Throttling"
+  ) {
+    return "throttled";
+  }
+  return "rejected";
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "";
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "";
 }

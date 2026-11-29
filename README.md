@@ -84,12 +84,7 @@ Do not create another SES identity, SMTP user, or DNS record for this form. Do n
   "Resource": [
     "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/safebridgetransit.com",
     "arn:aws:ses:us-east-2:ACCOUNT_ID:identity/info@safebridgetransit.com"
-  ],
-  "Condition": {
-    "StringEquals": {
-      "ses:FromAddress": "info@safebridgetransit.com"
-    }
-  }
+  ]
 }
 ```
 

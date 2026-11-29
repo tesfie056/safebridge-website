@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { CONTACT_SENT_MESSAGE, contactNotSentMessage, validateContact } from "@/lib/contact";
 import { sendContactEmail } from "@/lib/server/contact-mail";
 import {
@@ -14,6 +15,7 @@ import { site } from "@/lib/site";
 const notSent = contactNotSentMessage();
 
 export async function POST(request: Request) {
+  await connection();
   if (!sameOrigin(request)) {
     return json({ delivered: false, code: "origin", message: notSent }, 403);
   }
@@ -81,7 +83,16 @@ export async function POST(request: Request) {
   const submittedAt = new Date().toISOString();
   const delivery = await sendContactEmail({ contact: validation.value, submittedAt });
   if (!delivery.ok) {
-    return json({ delivered: false, code: "delivery_unavailable", message: notSent }, 503);
+    return json(
+      {
+        delivered: false,
+        code: "delivery_unavailable",
+        reason: delivery.reason,
+        ...(delivery.errorName ? { error: delivery.errorName } : {}),
+        message: notSent,
+      },
+      503,
+    );
   }
 
   return json(
