@@ -60,9 +60,10 @@ export default function PrivacyPage() {
               stored, we keep the normalized mobile number, the consent status, the date and time,
               disclosure version {SMS_DISCLOSURE_VERSION}, and the page the preference came from.
               Accepted records are stored in Amazon DynamoDB in an Amazon Web Services account
-              controlled by {site.name}. If you leave the box unchecked, the number is not submitted
-              and nothing is stored. If the record is not stored, you are not subscribed, and the
-              page says so. An unsuccessful submission is not treated as consent.
+              controlled by {site.name}. If you leave the box unchecked or choose Continue without
+              SMS, the number is not submitted and no consent record is created. If the record is
+              not stored, you are not subscribed, and the page says so. An unsuccessful submission
+              is not treated as consent.
             </p>
             <p>
               Technical data. The company that hosts this website may keep standard server logs,
@@ -81,35 +82,71 @@ export default function PrivacyPage() {
             <p>We use technical logs to operate and protect the website.</p>
             <p>We do not sell personal information.</p>
           </LegalSection>
-          <LegalSection id="sms" title="Text messages">
+          <LegalSection id="sms-privacy" title="SMS Privacy">
             <p>
-              The program name is {smsProgram.name}. The messages a person agrees to receive are:{" "}
-              {smsProgram.purpose}
-            </p>
-            <p>
-              {smsProgram.voluntary} {smsProgram.frequency} {smsProgram.rates} {smsProgram.stop}{" "}
-              {smsProgram.help} {smsProgram.noShare} {smsProgram.assistance}
-            </p>
-            <p>
-              This website does not send the text messages. A stored preference is permission for the
-              program. It is not itself a text message. The choice is made on the{" "}
-              <TextLink href="/sms-consent">SMS Notification Preferences</TextLink> page and is
+              This section describes the optional {smsProgram.name} text-message program.{" "}
+              {smsProgram.voluntary} {smsProgram.notRequired} The choice is made on the{" "}
+              <TextLink href="/sms-consent">SMS Notification Preferences</TextLink> page. It is
               separate from the <TextLink href="/terms">Terms and Conditions</TextLink>.
+            </p>
+            <p>
+              Information collected. If you check the optional box, submit a valid United States
+              mobile number, and the record is stored, we keep the normalized mobile number, the
+              consent status, the date and time, disclosure version {SMS_DISCLOSURE_VERSION}, and
+              the page the preference came from. If you leave the box unchecked or choose Continue
+              without SMS, the mobile number is not submitted and no consent record is created.
+            </p>
+            <p>
+              Why phone numbers and consent records are collected. We collect them to document
+              permission for transactional account updates and platform service notifications, and
+              to honor a later opt-out. We do not use them for marketing.
+            </p>
+            <p>
+              Storage, retention, and security. Accepted records are stored in Amazon DynamoDB in
+              an Amazon Web Services account controlled by {site.name}. This website is hosted on
+              Amazon Web Services and is served over HTTPS. The website is allowed only to add a
+              record to that table. Records are kept only as long as needed to document permission
+              and to prevent messages after a person opts out. {site.name} has not published a
+              fixed number of months beyond that purpose. No method of storage or transmission is
+              perfectly secure.
+            </p>
+            <p>
+              SMS opt-out rights. You can leave the checkbox unchecked and continue without SMS.
+              If text messaging is later active for your number, you can reply STOP to unsubscribe
+              or HELP for assistance. You can also email{" "}
+              <TextLink href={`mailto:${site.email}`}>{site.email}</TextLink> with a question about
+              a consent record held from this website.
+            </p>
+            <p>
+              Service-provider processing. Amazon Web Services hosts this website and provides the
+              DynamoDB storage. Amazon SES processes an accepted contact-form message only to
+              deliver that email to {site.email}. Amazon SES is not used to send these text
+              messages. This website does not send text messages, and it does not transmit the
+              mobile number or the consent record to Twilio. Twilio is the intended processor for
+              delivering {smsProgram.brand} text messages. If messaging is operated, Twilio would
+              receive a mobile number only as a processor necessary to deliver the account updates
+              and platform service notifications the person agreed to, and to process STOP and HELP
+              replies. Twilio would not receive that information for its own marketing or
+              promotional use.
+            </p>
+            <p>{smsProgram.noShare}</p>
+            <p>{smsProgram.originatorOptIn}</p>
+            <p>
+              {smsProgram.frequency} {smsProgram.rates} {smsProgram.stop} {smsProgram.help}{" "}
+              {smsProgram.assistance}
             </p>
           </LegalSection>
           <LegalSection id="sharing" title="Sharing">
-            <p>
-              {smsProgram.noShare} We do not share that information with third parties or affiliates
-              for their own marketing or promotional use.
-            </p>
+            <p>{smsProgram.noShare}</p>
+            <p>{smsProgram.originatorOptIn}</p>
             <p>
               Mobile numbers from an accepted text-message preference are stored in Amazon DynamoDB
               for {site.name}. Amazon Web Services processes that record only to provide the
-              database. This website does not send text messages and does not pass mobile numbers to
-              a messaging provider. If text messaging is later enabled, a messaging provider would
-              receive a mobile number only to deliver the account and service messages the person
-              agreed to, or to process a STOP or HELP reply. The provider would use the number for
-              that delivery, not for its own marketing or promotional messages.
+              database. This website does not send text messages and does not pass mobile numbers or
+              consent records to Twilio. Twilio is the intended messaging processor. If messaging is
+              operated, Twilio would receive a mobile number only to deliver the account updates and
+              platform service notifications the person agreed to, or to process a STOP or HELP
+              reply, and not for Twilio’s own marketing or promotional messages.
             </p>
             <p>
               The company that hosts this website may process information solely to host the site.

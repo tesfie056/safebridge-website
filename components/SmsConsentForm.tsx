@@ -8,7 +8,7 @@ import {
   smsNotSubscribed,
   smsSubscribedMessage,
 } from "@/lib/disclosures";
-import { parseUsPhone } from "@/lib/phone";
+import { continueWithoutSms, planSmsForm } from "@/lib/sms-consent";
 
 const inputClass =
   "mt-2 w-full border border-line bg-white px-3 py-2.5 text-base text-ink focus-visible:border-pine";
@@ -28,16 +28,15 @@ export function SmsConsentForm() {
     setPhoneError(null);
     setResult(null);
 
-    if (!consent) {
+    const plan = planSmsForm({ consent, phone });
+    if (plan.action === "continue_without_sms") {
       setResult({
         tone: "neutral",
-        text: "The box is unchecked, so you are not subscribed. Your phone number was not submitted.",
+        text: "The box is unchecked, so you are not subscribed. Your phone number was not submitted and no consent record was created.",
       });
       return;
     }
-
-    const parsed = parseUsPhone(phone);
-    if (!parsed) {
+    if (plan.action === "need_phone") {
       setPhoneError("Enter a valid United States mobile number, including the area code.");
       return;
     }
@@ -48,14 +47,14 @@ export function SmsConsentForm() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          phone: parsed,
+          phone: plan.phoneE164,
           consent: true,
           disclosureVersion: SMS_DISCLOSURE_VERSION,
           faxNumber,
         }),
       });
       const data: unknown = await response.json().catch(() => null);
-      const phoneLast4 = parsed.slice(-4);
+      const phoneLast4 = plan.phoneE164.slice(-4);
       if (isRecorded(data, phoneLast4)) {
         setResult({ tone: "ok", text: data.message });
         setPhone("");
@@ -68,6 +67,14 @@ export function SmsConsentForm() {
     } finally {
       setPending(false);
     }
+  }
+
+  function onContinueWithoutSms() {
+    const outcome = continueWithoutSms();
+    setConsent(false);
+    setPhone("");
+    setPhoneError(null);
+    setResult({ tone: "neutral", text: outcome.message });
   }
 
   return (
@@ -89,7 +96,7 @@ export function SmsConsentForm() {
       </div>
       <div>
         <label htmlFor="sms-phone" className="text-sm font-semibold text-navy">
-          Mobile number
+          Mobile number (optional)
         </label>
         <input
           id="sms-phone"
@@ -98,6 +105,8 @@ export function SmsConsentForm() {
           inputMode="tel"
           autoComplete="tel"
           spellCheck={false}
+          required={false}
+          aria-required={consent}
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           aria-invalid={phoneError ? true : undefined}
@@ -105,7 +114,8 @@ export function SmsConsentForm() {
           className={inputClass}
         />
         <p id="sms-phone-hint" className="mt-2 text-sm leading-6 text-muted">
-          United States mobile number. It is submitted only if the box below is checked.
+          Optional. A valid United States mobile number is required only if you check the box and
+          subscribe. It is not submitted if you continue without SMS.
         </p>
         {phoneError ? (
           <p id="sms-phone-error" className="mt-2 text-sm text-danger">
@@ -114,35 +124,47 @@ export function SmsConsentForm() {
         ) : null}
       </div>
       <div className="border border-line bg-white p-4">
-        <label htmlFor="sms-consent" className="flex items-start gap-3 text-sm leading-6 text-ink">
+        <p className="text-sm font-semibold text-navy">SMS consent (optional)</p>
+        <label htmlFor="sms-consent" className="mt-3 flex items-start gap-3 text-sm leading-6 text-ink">
           <input
             id="sms-consent"
             name="smsConsent"
             type="checkbox"
             checked={consent}
+            required={false}
+            aria-required={false}
             onChange={(event) => setConsent(event.target.checked)}
             className="mt-1 h-5 w-5 shrink-0 accent-pine"
           />
           <span>{smsConsentLabel}</span>
         </label>
+        <p className="mt-3 text-sm leading-6 text-ink">
+          <TextLink href="/privacy">Privacy Policy</TextLink>
+          <span className="text-muted"> · </span>
+          <TextLink href="/terms">Terms and Conditions</TextLink>
+        </p>
       </div>
-      <p className="text-sm leading-6 text-ink">
-        Read the <TextLink href="/privacy">Privacy Policy</TextLink> and the{" "}
-        <TextLink href="/terms">Terms and Conditions</TextLink>. Checking the box is permission for
-        these text messages only. It is not acceptance of a purchase, and it is separate from those
-        pages.
-      </p>
       <p className="text-sm leading-6 text-muted">
-        You can use the rest of this website without checking the box. You are subscribed only if
-        this page confirms it.
+        You are subscribed only if this page confirms it. Continue without SMS does not create a
+        consent record.
       </p>
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex min-h-11 items-center justify-center bg-navy px-5 text-sm font-semibold text-white hover:bg-navy-soft disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {pending ? "Saving…" : "Save preference"}
-      </button>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onContinueWithoutSms}
+          disabled={pending}
+          className="inline-flex min-h-11 items-center justify-center border border-navy bg-white px-5 text-sm font-semibold text-navy hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Continue without SMS
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="inline-flex min-h-11 items-center justify-center bg-navy px-5 text-sm font-semibold text-white hover:bg-navy-soft disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Subscribe to text messages"}
+        </button>
+      </div>
       {result ? (
         <div
           tabIndex={-1}

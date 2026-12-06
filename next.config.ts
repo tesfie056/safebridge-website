@@ -25,7 +25,15 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const fresh = { key: "Cache-Control", value: "public, max-age=0, must-revalidate" };
+    const reviewable = ["/privacy", "/terms", "/sms-consent", "/contact", "/sms-evidence"];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...reviewable.map((source) => ({
+        source,
+        headers: [...securityHeaders, fresh],
+      })),
+    ];
   },
 };
 

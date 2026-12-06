@@ -2,6 +2,7 @@ import "server-only";
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { buildConsentItem } from "../sms-consent";
 
 export type ConsentWrite = { ok: true } | { ok: false; reason: "unconfigured" | "rejected" };
 
@@ -64,15 +65,7 @@ export async function storeSmsConsent(input: {
     await client(awsRegion).send(
       new PutCommand({
         TableName: table,
-        Item: {
-          pk: `PHONE#${input.phoneE164}`,
-          sk: `CONSENT#${input.consentedAt}`,
-          phoneE164: input.phoneE164,
-          consentStatus: "opted_in",
-          consentedAt: input.consentedAt,
-          source: input.source,
-          disclosureVersion: input.disclosureVersion,
-        },
+        Item: buildConsentItem(input),
         ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)",
       }),
     );

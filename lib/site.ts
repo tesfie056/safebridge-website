@@ -11,8 +11,8 @@ export const site = {
   countryCode: "US",
   description:
     "SafeBridge Transit LLC in Philadelphia builds software for student transportation management and non-emergency medical transportation management.",
-  updated: "November 28, 2026",
-  updatedIso: "2026-11-28",
+  updated: "December 5, 2026",
+  updatedIso: "2026-12-05",
 } as const;
 
 export const primaryNav = [

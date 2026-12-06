@@ -68,11 +68,14 @@ export default function SmsConsentPage() {
             </ul>
             <ul className="mt-6 space-y-2 text-base leading-7 text-ink">
               <li>{smsProgram.voluntary}</li>
+              <li>{smsProgram.notRequired}</li>
               <li>{smsProgram.frequency}</li>
               <li>{smsProgram.rates}</li>
               <li>{smsProgram.stop}</li>
               <li>{smsProgram.help}</li>
               <li>{smsProgram.noShare}</li>
+              <li>{smsProgram.originatorOptIn}</li>
+              <li>{smsProgram.carrierLiability}</li>
               <li>{smsProgram.assistance}</li>
             </ul>
           </div>
@@ -105,8 +108,8 @@ export default function SmsConsentPage() {
         <Container className="grid gap-10 py-16 md:grid-cols-12 md:py-20">
           <div className="md:col-span-4">
             <Notice title="This choice is optional">
-              You do not have to subscribe to contact {site.name} or to purchase services. Leave the
-              box unchecked if you do not want text messages.
+              Leave the box unchecked, or choose Continue without SMS. {smsProgram.notRequired} You
+              do not need a mobile number unless you check the box and subscribe.
             </Notice>
             <p className="mt-6 text-sm leading-6 text-ink">
               <TextLink href="/privacy">Privacy Policy</TextLink>
@@ -116,6 +119,9 @@ export default function SmsConsentPage() {
           </div>
           <div className="md:col-span-8">
             <SmsConsentForm />
+            <p className="mt-8 text-sm leading-6 text-ink">
+              <TextLink href="/sms-evidence">SMS verification evidence</TextLink>
+            </p>
           </div>
         </Container>
       </section>

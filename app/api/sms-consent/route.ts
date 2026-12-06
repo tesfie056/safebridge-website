@@ -1,5 +1,5 @@
 import { SMS_DISCLOSURE_VERSION, smsNotSubscribed, smsSubscribedMessage } from "@/lib/disclosures";
-import { parseUsPhone } from "@/lib/phone";
+import { assessSmsConsent } from "@/lib/sms-consent";
 import {
   clientIp,
   consentSource,
@@ -54,7 +54,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (body.consent !== true) {
+  const decision = assessSmsConsent(body, SMS_DISCLOSURE_VERSION);
+  if (decision.outcome === "no_consent") {
     return json(
       {
         recorded: false,
@@ -64,8 +65,7 @@ export async function POST(request: Request) {
       400,
     );
   }
-
-  if (body.disclosureVersion !== SMS_DISCLOSURE_VERSION) {
+  if (decision.outcome === "version_mismatch") {
     return json(
       {
         recorded: false,
@@ -75,9 +75,7 @@ export async function POST(request: Request) {
       409,
     );
   }
-
-  const phoneE164 = parseUsPhone(typeof body.phone === "string" ? body.phone : "");
-  if (!phoneE164) {
+  if (decision.outcome === "invalid_phone") {
     return json(
       {
         recorded: false,
@@ -90,7 +88,7 @@ export async function POST(request: Request) {
 
   const consentedAt = new Date().toISOString();
   const stored = await storeSmsConsent({
-    phoneE164,
+    phoneE164: decision.phoneE164,
     consentedAt,
     source: consentSource(request),
     disclosureVersion: SMS_DISCLOSURE_VERSION,
@@ -100,7 +98,7 @@ export async function POST(request: Request) {
     return json({ recorded: false, code: "persistence_unavailable", message: smsNotSubscribed }, 503);
   }
 
-  const phoneLast4 = phoneE164.slice(-4);
+  const phoneLast4 = decision.phoneE164.slice(-4);
   return json(
     {
       recorded: true,

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --conditions=react-server --import ./scripts/register-ts.mjs --test lib/sms-consent.test.ts lib/server/ses-denial.test.ts lib/server/sms-consent-store.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1179.0",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/Container";
 import { LegalSection } from "@/components/Legal";
 import { TextLink } from "@/components/TextLink";
-import { smsProgram } from "@/lib/disclosures";
+import { smsProgram, smsTermsStatements } from "@/lib/disclosures";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -73,18 +73,23 @@ export default function TermsPage() {
               site to offer a competing product.
             </p>
           </LegalSection>
-          <LegalSection id="sms" title="SMS program">
+          <LegalSection id="sms-terms" title="SMS Terms and Conditions">
             <p>
-              The program name is {smsProgram.name}, operated by {smsProgram.operator}. The messages
-              a person may agree to receive are: {smsProgram.purpose}
+              These SMS terms describe the optional {smsProgram.name} text-message program operated
+              by {smsProgram.operator}. Agreement to the website terms above is not agreement to
+              receive text messages. This website does not send the text messages.
+            </p>
+            <ul className="list-disc space-y-2 pl-5">
+              {smsTermsStatements.map((statement) => (
+                <li key={statement}>{statement}</li>
+              ))}
+            </ul>
+            <p>
+              The messages a person may agree to receive are account updates and platform service
+              notifications. {smsProgram.noShare} {smsProgram.originatorOptIn}
             </p>
             <p>
-              {smsProgram.voluntary} {smsProgram.frequency} {smsProgram.rates} {smsProgram.stop}{" "}
-              {smsProgram.help} {smsProgram.noShare} {smsProgram.assistance}
-            </p>
-            <p>
-              Agreement to these website terms is not agreement to receive text messages. This
-              website does not send the text messages.
+              <TextLink href="/privacy">Privacy Policy</TextLink>
             </p>
           </LegalSection>
           <LegalSection id="warranty" title="No warranty for the website">

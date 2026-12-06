@@ -70,8 +70,8 @@ export function ContactForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="relative space-y-5" aria-describedby="contact-note">
       <p id="contact-note" className="text-sm leading-6 text-muted">
-        This form is a business inquiry. It is not an agreement to receive text messages. Text
-        message choices are on{" "}
+        This form is a business inquiry. A mobile number is not requested, and SMS consent is not
+        required to send it. Text message choices are separate, on{" "}
         <TextLink href="/sms-consent">SMS Notification Preferences</TextLink>.
       </p>
       <div className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
