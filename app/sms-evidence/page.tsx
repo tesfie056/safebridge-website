@@ -37,6 +37,14 @@ const shots = [
     caption: continuedWithoutSmsMessage,
   },
   {
+    src: "/sms-evidence/subscription-confirmed.png",
+    width: 1296,
+    height: 726,
+    alt: "Green subscription confirmation after the preference is saved. The mobile field is empty, the checkbox is unchecked, and the last four digits of the number are covered.",
+    caption:
+      "The green confirmation is shown only after the consent record is saved. The mobile number is cleared from the form. The last four digits in the confirmation are covered.",
+  },
+  {
     src: "/sms-evidence/contact-form.png",
     width: 742,
     height: 789,
@@ -70,13 +78,15 @@ export default function SmsEvidencePage() {
         </h1>
         <p className="mt-6 text-base leading-7 text-ink">
           These are screenshots of the implemented {site.shortName} website. They show the optional
-          consent workflow, the separate contact form, and the SMS sections of the Privacy Policy
-          and Terms and Conditions. No customer phone number is shown.
+          consent workflow, the confirmation shown after a preference is saved, the separate contact
+          form, and the SMS sections of the Privacy Policy and Terms and Conditions. No customer
+          phone number is shown.
         </p>
         <p className="mt-4 text-base leading-7 text-ink">
           Continue without SMS does not submit the form and does not create a consent record. A
           consent record is created only when the checkbox is checked, a valid United States mobile
-          number is entered, and Amazon DynamoDB accepts the record. The disclosure version is{" "}
+          number is entered, and Amazon DynamoDB accepts the record. The green confirmation is
+          displayed after that record is accepted. The disclosure version is{" "}
           {SMS_DISCLOSURE_VERSION}.
         </p>
         <p className="mt-4 text-sm leading-6 text-ink">
